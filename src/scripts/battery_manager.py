@@ -3,8 +3,7 @@ import subprocess
 import sys
 import time
 
-from UPS_Module_3S.INA219 import INA219
-
+from scripts.UPS_Module_3S.INA219 import INA219
 from shared.config import Config
 
 config = Config()
@@ -34,9 +33,14 @@ while True:
     # Increment failures if battery is critical and discharging.
     # Filters out transient voltage sags from sudden CPU spikes
     # if the battery is low for 3 consecutive cycles
-    if p <= config.battery.critical_threshold and current < 0:  # Checking the current to prevent shutting down when charging.
+    if (
+        p <= config.battery.critical_threshold and current < 0
+    ):  # Checking the current to prevent shutting down when charging.
         failures += 1
-        print(f"Low battery warning ({p:.1f}%, {bus_voltage:.2f}V) - strike {failures}/3", flush=True)
+        print(
+            f"Low battery warning ({p:.1f}%, {bus_voltage:.2f}V) - strike {failures}/3",
+            flush=True,
+        )
         if failures >= 3:
             print("Battery is critical, shutting down.")
             subprocess.run(["systemctl", "poweroff"], check=False)
