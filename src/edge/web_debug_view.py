@@ -1,24 +1,43 @@
 import html
-import json
 import sqlite3
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from shared.config import Config
+from urllib.parse import parse_qs, quote, urlparse
 
 import cv2
 import numpy as np
 
 from edge.plate_detector import PlateDetection
 from edge.plate_registry import PlateRegistry
+from shared.config import Config
 
 config = Config()
-
 # Update this if plates.db lives elsewhere (e.g., Path("data/plates.db"))
 DB_PATH = config.database.path
 
 _latest_jpeg: bytes | None = None
 _frame_condition = threading.Condition()
+
+_IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
+
+
+def _resolve_image_file(raw_path: str) -> Path | None:
+    p = Path(raw_path.strip())
+    if p.is_file():
+        return p
+    # Also check relative to the folder where plates.db lives
+    rel_to_db = DB_PATH.parent / p
+    if rel_to_db.is_file():
+        return rel_to_db
+    return None
+
+
+def _is_image_blob(val: object) -> bool:
+    if not isinstance(val, (bytes, memoryview)):
+        return False
+    b = bytes(val)
+    return b.startswith(b"\xff\xd8\xff") or b.startswith(b"\x89PNG\r\n\x1a\n")
 
 
 def _read_db_html() -> str:
@@ -38,17 +57,51 @@ def _read_db_html() -> str:
 
             parts = []
             for table in tables:
-                cur = conn.execute(f'SELECT * FROM "{table}" ORDER BY rowid DESC LIMIT 50')
-                cols = [d[0] for d in cur.description]
+                cur = conn.execute(
+                    f'SELECT rowid, * FROM "{table}" ORDER BY rowid DESC LIMIT 50'
+                )
+                all_cols = [d[0] for d in cur.description]
+                display_cols = all_cols[1:]  # skip internal rowid from text columns
                 rows = cur.fetchall()
 
-                headers = "".join(f"<th>{html.escape(str(c))}</th>" for c in cols)
+                headers = "<th>Preview</th>" + "".join(
+                    f"<th>{html.escape(str(c))}</th>" for c in display_cols
+                )
                 body_rows = []
+
                 for row in rows:
-                    cells = "".join(
-                        f"<td>{html.escape(str(v))[:80]}</td>" for v in row
-                    )
-                    body_rows.append(f"<tr>{cells}</tr>")
+                    rowid = row[0]
+                    vals = row[1:]
+                    img_src: str | None = None
+                    cells = []
+
+                    for col_name, val in zip(display_cols, vals):
+                        if _is_image_blob(val):
+                            if img_src is None:
+                                img_src = f"/image?table={quote(table)}&rowid={rowid}&col={quote(col_name)}"
+                            cells.append(f"<td><i>[BLOB {len(val)} B]</i></td>")
+                        elif isinstance(val, str) and (
+                                val.lower().endswith(_IMAGE_EXTS)
+                                or any(
+                            k in col_name.lower() for k in ("image", "img", "path", "photo", "crop", "frame"))
+                        ):
+                            if img_src is None and val.strip():
+                                img_src = f"/image?path={quote(val.strip())}"
+                            cells.append(f"<td>{html.escape(val)[:80]}</td>")
+                        else:
+                            cells.append(f"<td>{html.escape(str(val))[:80]}</td>")
+
+                    if img_src:
+                        preview_cell = (
+                            f"<td class='preview'>"
+                            f"<a href='{img_src}' target='_blank'>"
+                            f"<img src='{img_src}' alt='capture' loading='lazy' />"
+                            f"</a></td>"
+                        )
+                    else:
+                        preview_cell = "<td class='preview'>—</td>"
+
+                    body_rows.append(f"<tr>{preview_cell}{''.join(cells)}</tr>")
 
                 parts.append(
                     f"<h3>{html.escape(table)} ({len(rows)} latest)</h3>"
@@ -69,11 +122,13 @@ _INDEX_HTML = """<!doctype html>
     body { margin: 0; background: #111; color: #eee; font-family: monospace; display: flex; height: 100vh; }
     .left { flex: 1; display: flex; align-items: center; justify-content: center; background: #000; }
     .left img { max-width: 100%; max-height: 100vh; }
-    .right { flex: 1; padding: 16px; overflow-y: auto; border-left: 1px solid #333; }
+    .right { flex: 1.2; padding: 16px; overflow-y: auto; border-left: 1px solid #333; }
     table { border-collapse: collapse; width: 100%; margin-bottom: 20px; font-size: 12px; }
-    th, td { border: 1px solid #444; padding: 6px 8px; text-align: left; }
-    th { background: #222; position: sticky; top: 0; }
+    th, td { border: 1px solid #444; padding: 6px 8px; text-align: left; vertical-align: middle; }
+    th { background: #222; position: sticky; top: 0; z-index: 1; }
     tr:nth-child(even) { background: #181818; }
+    td.preview { width: 110px; text-align: center; }
+    td.preview img { max-width: 100px; max-height: 70px; border-radius: 4px; border: 1px solid #555; display: block; margin: 0 auto; }
   </style>
 </head>
 <body>
@@ -98,21 +153,27 @@ _INDEX_HTML = """<!doctype html>
 
 class _StreamHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
-        if self.path == "/":
+        parsed = urlparse(self.path)
+
+        if parsed.path == "/":
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()
             self.wfile.write(_INDEX_HTML.encode("utf-8"))
             return
 
-        if self.path == "/plates":
+        if parsed.path == "/plates":
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()
             self.wfile.write(_read_db_html().encode("utf-8"))
             return
 
-        if self.path != "/stream":
+        if parsed.path == "/image":
+            self._serve_image(parse_qs(parsed.query))
+            return
+
+        if parsed.path != "/stream":
             self.send_error(404)
             return
 
@@ -138,6 +199,46 @@ class _StreamHandler(BaseHTTPRequestHandler):
                 )
         except (BrokenPipeError, ConnectionResetError):
             pass
+
+    def _serve_image(self, params: dict[str, list[str]]) -> None:
+        # Case 1: Image saved on disk and referenced by path in the DB
+        if "path" in params:
+            file_path = _resolve_image_file(params["path"][0])
+            if file_path is None:
+                self.send_error(404, "Image file not found")
+                return
+            mime = "image/png" if file_path.suffix.lower() == ".png" else "image/jpeg"
+            data = file_path.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+
+        # Case 2: Raw image bytes stored directly as a SQLite BLOB
+        if {"table", "rowid", "col"} <= params.keys() and DB_PATH.exists():
+            table = params["table"][0]
+            col = params["col"][0]
+            rowid = int(params["rowid"][0])
+            try:
+                with sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=1.0) as conn:
+                    row = conn.execute(
+                        f'SELECT "{col}" FROM "{table}" WHERE rowid = ?', (rowid,)
+                    ).fetchone()
+                if row and row[0]:
+                    data = bytes(row[0])
+                    mime = "image/png" if data.startswith(b"\x89PNG") else "image/jpeg"
+                    self.send_response(200)
+                    self.send_header("Content-Type", mime)
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
+            except sqlite3.Error:
+                pass
+
+        self.send_error(404)
 
     def log_message(self, format: str, *args: object) -> None:
         pass
