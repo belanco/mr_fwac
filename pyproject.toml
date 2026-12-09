@@ -1,0 +1,4 @@
+[project]
+name = "mrfwac"
+version = "0.1"
+dependencies = ["opencv-python"]

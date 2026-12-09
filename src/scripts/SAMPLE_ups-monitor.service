@@ -1,0 +1,25 @@
+[Unit]
+Description=3S UPS Battery Monitor
+After=multi-user.target
+Wants=multi-user.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/ups-monitor
+ExecStart=/usr/bin/python3 -u /opt/ups-monitor/monitor.py
+Environment=PYTHONUNBUFFERED=1
+
+# Restart only on unexpected crashes, never on clean exit
+Restart=on-failure
+RestartSec=5
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+# Hardening: restrict filesystem writes while allowing systemctl poweroff
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

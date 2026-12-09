@@ -1,0 +1,19 @@
+.venv
+.idea
+**/__pycache__
+*.egg-info
+
+# Original datasets
+data/
+runs/
+
+# Generated outputs
+outputs/
+
+other/
+
+notes.md
+
+models/plate_detection/yolo11n.pt
+models/plate_detection/weights_ncnn_model/model_ncnn.py
+models/food_segmentation/best.pt
