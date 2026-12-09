@@ -19,13 +19,15 @@ class Camera:
 
     def start(self) -> None:
         width, height = self.config.resolution
+        fps = self.config.fps
 
         # Use Picamera2 on Raspberry Pi when source is an integer index (e.g., 0)
         if isinstance(self.config.source, int) and Picamera2 is not None:
             self._use_picam = True
             self.cap = Picamera2(camera_num=self.config.source)
             cam_config = self.cap.create_preview_configuration(
-                main={"format": "RGB888", "size": (width, height)}
+                main={"format": "RGB888", "size": (width, height)},
+                controls={"FrameRate": fps},
             )
             self.cap.configure(cam_config)
             self.cap.start()
