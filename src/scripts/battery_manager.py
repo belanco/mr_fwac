@@ -4,6 +4,7 @@ import sys
 import time
 
 from UPS_Module_3S.INA219 import INA219
+
 from shared.config import Config
 
 config = Config()
@@ -27,8 +28,8 @@ while True:
 
     # Calculate battery percentage. Also from INA219 source code
     p = (bus_voltage - 9) / 3.6 * 100
-    if p > 100: p = 100
-    if p < 0: p = 0
+    p = min(p, 100)
+    p = max(p, 0)
 
     # Increment failures if battery is critical and discharging.
     # Filters out transient voltage sags from sudden CPU spikes

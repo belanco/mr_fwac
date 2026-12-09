@@ -1,16 +1,21 @@
+# Written with help from AI.
+# Process: Write code, ask AI (without generating code) what's wrong or could be optimized, rewrite code, repeat.
+
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 # Find project root
 _BASE_DIR = Path(__file__).resolve().parent.parent.parent
-_DEFAULT_PLATE_MODEL_PATH = _BASE_DIR / "models" / "plate_detection" / "weights_ncnn_model"
+_DEFAULT_PLATE_MODEL_PATH = (
+    _BASE_DIR / "models" / "plate_detection" / "weights_ncnn_model"
+)
 _DEFAULT_FOOD_MODEL_PATH = _BASE_DIR / "models" / "food_segmentation" / "best.pt"
 _DEFAULT_DB_PATH = _BASE_DIR / "data" / "plates.db"
 
 
 @dataclass(frozen=True)
 class _PathConfigMixin:
-    """Coerces any Path-annotated string fields to pathlib.Path on init."""
+    # Turns any Path-annotated string fields to pathlib.Path on init.
 
     # Called immediately after __init__ finishes assigned attributes
     def __post_init__(self) -> None:
@@ -24,7 +29,7 @@ class _PathConfigMixin:
                     object.__setattr__(self, field_name, Path(value))
 
 
-# Using dataclasses allows for access to variables via dot notation and for IDE auto complete
+# Using dataclasses skips boilerplate
 @dataclass(frozen=True)  # Frozen makes sure these values aren't modified at run time
 class CameraConfig:
     source: int | str | Path = 0

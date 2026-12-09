@@ -1,3 +1,6 @@
+# Written with help from AI.
+# Process: Write code, ask AI (without generating code) what's wrong or could be optimized, rewrite code, repeat.
+
 [Unit]
 Description=3S UPS Battery Monitor
 After=multi-user.target

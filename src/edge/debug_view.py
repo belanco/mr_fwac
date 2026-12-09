@@ -1,3 +1,4 @@
+# AI GENERATED (TEMPORARY, FOR DEBUGGING)
 import cv2
 import numpy as np
 

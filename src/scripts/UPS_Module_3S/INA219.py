@@ -1,5 +1,6 @@
-import smbus
 import time
+
+import smbus
 
 # Config Register (R/W)
 _REG_CONFIG                 = 0x00
@@ -198,16 +199,16 @@ if __name__=='__main__':
         current = ina219.getCurrent_mA()                   # current in mA
         power = ina219.getPower_W()                        # power in W
         p = (bus_voltage - 9)/3.6*100
-        if(p > 100):p = 100
-        if(p < 0):p = 0
+        p = min(p, 100)
+        p = max(p, 0)
 
         # INA219 measure bus voltage on the load side. So PSU voltage = bus_voltage + shunt_voltage
         #print("PSU Voltage:   {:6.3f} V".format(bus_voltage + shunt_voltage))
         #print("Shunt Voltage: {:9.6f} V".format(shunt_voltage))
-        print("Load Voltage:  {:6.3f} V".format(bus_voltage))
-        print("Current:       {:9.6f} A".format(current/1000))
-        print("Power:         {:6.3f} W".format(power))
-        print("Percent:       {:3.1f}%".format(p))
-        print("")
+        print(f"Load Voltage:  {bus_voltage:6.3f} V")
+        print(f"Current:       {current/1000:9.6f} A")
+        print(f"Power:         {power:6.3f} W")
+        print(f"Percent:       {p:3.1f}%")
+        print()
 
         time.sleep(2)

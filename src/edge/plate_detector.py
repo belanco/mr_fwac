@@ -1,5 +1,7 @@
+# Written with help from AI.
+# Process: Write code, ask AI (without generating code) what's wrong or could be optimized, rewrite code, repeat.
+
 from dataclasses import dataclass
-from typing import Optional
 
 import numpy as np
 from ultralytics import YOLO
@@ -8,11 +10,15 @@ from ultralytics.engine.results import Results
 from shared.config import PlateDetectorConfig
 
 
-@dataclass(frozen=True)  # Frozen because values aren't updated past when the object is created
+@dataclass(
+    frozen=True
+)  # Frozen because values aren't updated past when the object is created
 class PlateDetection:
     bbox: tuple[int, int, int, int]
     confidence: float
-    track_id: Optional[int] = None
+    track_id: int | None = (
+        None  # Default to none because detection can exist before a tracking_id is assigned
+    )
 
 
 # Load detection model
@@ -20,16 +26,13 @@ def load_model(config: PlateDetectorConfig, verbose: bool = False) -> YOLO:
     return YOLO(model=config.model_path, task="detect", verbose=verbose)
 
 
-# Plate detector
-# Returns raw coordinates of all plates in frame
-
 # detect_plates should not be determining what is and isn't a plate, just a detection picked up by the model.
 # Promotion from a detection to a plate should be handled by plate_registry.py
 def detect_plates(
-        model: YOLO,
-        frame: np.ndarray,
-        config: PlateDetectorConfig,
-        verbose: bool = False,
+    model: YOLO,
+    frame: np.ndarray,
+    config: PlateDetectorConfig,
+    verbose: bool = False,
 ) -> list[PlateDetection]:
     # Run detection model
     results = model.track(
@@ -45,12 +48,13 @@ def detect_plates(
 
 
 # Functions beginning with an underscore are internal. Should not be called outside of plate_detector.py
-def _parse_results(result: Results, require_id: bool) -> list[PlateDetection]:
+# Built with help from AI
+def _parse_results(result: Results) -> list[PlateDetection]:
     # If no boxes are detected, return an empty list. Prevents crashes on .xyxy
     if result.boxes is None:
         return []
     # YOLO can detect a box before ByteTrack has assigned an ID. Both must be present.
-    if require_id and result.boxes.id is None:
+    if result.boxes.id is None:
         return []
 
     # Extract data and convert to standard NumPy arrays. Moves the data off the GPU into system RAM
@@ -61,7 +65,6 @@ def _parse_results(result: Results, require_id: bool) -> list[PlateDetection]:
     ids = (
         # ID's stored as float tensors, converts to clean python list of integers
         result.boxes.id.int().cpu().tolist()
-
         # Create placeholder list of None's if no ID's detected. Ensures zip() has equal length lists.
         if result.boxes.id is not None
         else [None] * len(boxes)

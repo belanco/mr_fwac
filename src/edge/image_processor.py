@@ -1,3 +1,6 @@
+# Written with help from AI.
+# Process: Write code, ask AI (without generating code) what's wrong or could be optimized, rewrite code, repeat.
+
 from pathlib import Path
 
 import cv2
@@ -6,14 +9,16 @@ import numpy as np
 from edge.plate_registry import TrackedPlate
 from shared.config import ImageProcessorConfig
 
+# CLAHE enhances details in low light. Recommendation from AI.
 _CLAHE = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
 
 
+# Values in this function chosen from recommendation from AI.
 def _process_crop(
-        crop_bgr: np.ndarray,
-        max_size: int = 512,
-        low_light: bool = False,
-        enhance: bool = True,
+    crop_bgr: np.ndarray,
+    max_size: int = 512,
+    low_light: bool = False,
+    enhance: bool = True,
 ) -> np.ndarray:
     image = crop_bgr
 
@@ -44,9 +49,9 @@ def _process_crop(
 
 
 def save_plate_crop(
-        tracked: TrackedPlate,
-        output_dir: Path,
-        config: ImageProcessorConfig,
+    tracked: TrackedPlate,
+    output_dir: Path,
+    config: ImageProcessorConfig,
 ) -> Path:
     if tracked.best_crop is None:
         raise ValueError(f"TrackedPlate {tracked.plate_id} has no crop to save")
@@ -66,6 +71,6 @@ def save_plate_crop(
         [cv2.IMWRITE_JPEG_QUALITY, config.jpeg_quality],
     )
     if not ok:
-        raise IOError(f"Failed to write plate crop to {crop_path}")
+        raise OSError(f"Failed to write plate crop to {crop_path}")
 
     return crop_path
