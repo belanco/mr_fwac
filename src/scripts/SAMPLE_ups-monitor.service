@@ -1,6 +1,10 @@
 # Written with help from AI.
 # Process: Write code, ask AI (without generating code) what's wrong or could be optimized, rewrite code, repeat.
 
+# Sample systemd unit file for the 3S UPS Battery Monitor.
+# Copy to /etc/systemd/system/ups-monitor.service and replace <USER> and <REPO_DIR>
+# with your Raspberry Pi username and full path to the cloned mrfwac repository.
+
 [Unit]
 Description=3S UPS Battery Monitor
 After=multi-user.target
@@ -9,8 +13,8 @@ Wants=multi-user.target
 [Service]
 Type=simple
 User=root
-WorkingDirectory=/opt/ups-monitor
-ExecStart=/usr/bin/python3 -u /opt/ups-monitor/monitor.py
+WorkingDirectory=<REPO_DIR>
+ExecStart=<REPO_DIR>/.venv/bin/python -u -m scripts.battery_manager
 Environment=PYTHONUNBUFFERED=1
 
 # Restart only on unexpected crashes, never on clean exit
@@ -19,9 +23,10 @@ RestartSec=5
 StartLimitIntervalSec=60
 StartLimitBurst=5
 
-# Hardening: restrict filesystem writes while allowing systemctl poweroff
+# restrict filesystem writes while allowing systemctl poweroff
+# ProtectHome must be read-only (or no) if <REPO_DIR> is inside /home/<USER>
 ProtectSystem=strict
-ProtectHome=yes
+ProtectHome=read-only
 NoNewPrivileges=yes
 
 [Install]
