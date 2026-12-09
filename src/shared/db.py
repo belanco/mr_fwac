@@ -1,4 +1,4 @@
-# Written with help from AI
+# Written with help from AI, don't fully understand yet
 import json
 import sqlite3
 from dataclasses import dataclass, field
@@ -14,19 +14,23 @@ class Database:
     _conn: sqlite3.Connection = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
-        self.config.path.parent.mkdir(parents=True, exist_ok=True)  # Create the data/ folder if it doesn't exit already
+        # Create the data/ folder if it doesn't exit already
+        self.config.path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(self.config.path, timeout=10.0)
+        # Configure query results to behave like dicts instead of tuples
         self._conn.row_factory = sqlite3.Row
         self._configure()
         self._create_tables()
 
     def _configure(self) -> None:
-        self._conn.execute(
-            "PRAGMA journal_mode=WAL;")  # Enables Write-Ahead logging so worker can read "pending" plates while edge_main.py writes new plates.
-        self._conn.execute("PRAGMA synchronous=NORMAL;")  # Reduces SD card fsync writes
+        # Enable Write-Ahead logging so worker can read "pending" plates while edge_main.py writes new plates.
+        self._conn.execute("PRAGMA journal_mode=WAL;")
+        # Reduce SD card fsync writes
+        self._conn.execute("PRAGMA synchronous=NORMAL;")
 
     def _create_tables(self) -> None:
         self._conn.execute(
+            # TODO: Load table dynamically instead of hard-coded
             """
             CREATE TABLE IF NOT EXISTS plates
             (
@@ -71,8 +75,8 @@ class Database:
         self._conn.commit()
 
     def save_plate(self, plate: Plate) -> None:
-        """Insert or update a Plate record."""
         with self._conn:
+            # Insert to row, if exists, update instead
             self._conn.execute(
                 """
                 INSERT INTO plates (plate_id, crop_path, overlay_path,
@@ -98,7 +102,6 @@ class Database:
             )
 
     def get_by_status(self, status: str = "pending", limit: int = 10) -> list[Plate]:
-        """Fetch plates matching a pipeline status (oldest first)."""
         rows = self._conn.execute(
             """
             SELECT *

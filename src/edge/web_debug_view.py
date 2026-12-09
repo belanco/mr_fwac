@@ -1,4 +1,5 @@
 # AI GENERATED (TEMPORARY, FOR DEBUGGING)
+# I do not fully understand this code yet
 import html
 import sqlite3
 import threading
@@ -82,9 +83,18 @@ def _read_db_html() -> str:
                                 img_src = f"/image?table={quote(table)}&rowid={rowid}&col={quote(col_name)}"
                             cells.append(f"<td><i>[BLOB {len(val)} B]</i></td>")
                         elif isinstance(val, str) and (
-                                val.lower().endswith(_IMAGE_EXTS)
-                                or any(
-                            k in col_name.lower() for k in ("image", "img", "path", "photo", "crop", "frame"))
+                            val.lower().endswith(_IMAGE_EXTS)
+                            or any(
+                                k in col_name.lower()
+                                for k in (
+                                    "image",
+                                    "img",
+                                    "path",
+                                    "photo",
+                                    "crop",
+                                    "frame",
+                                )
+                            )
                         ):
                             if img_src is None and val.strip():
                                 img_src = f"/image?path={quote(val.strip())}"
@@ -107,7 +117,7 @@ def _read_db_html() -> str:
                 parts.append(
                     f"<h3>{html.escape(table)} ({len(rows)} latest)</h3>"
                     f"<table><thead><tr>{headers}</tr></thead>"
-                    f"<tbody>{''.join(body_rows) or '<tr><td colspan=\"99\">No rows</td></tr>'}</tbody></table>"
+                    f"<tbody>{''.join(body_rows) or '<tr><td colspan="99">No rows</td></tr>'}</tbody></table>"
                 )
             return "".join(parts)
     except sqlite3.Error as exc:
@@ -223,7 +233,9 @@ class _StreamHandler(BaseHTTPRequestHandler):
             col = params["col"][0]
             rowid = int(params["rowid"][0])
             try:
-                with sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=1.0) as conn:
+                with sqlite3.connect(
+                    f"file:{DB_PATH}?mode=ro", uri=True, timeout=1.0
+                ) as conn:
                     row = conn.execute(
                         f'SELECT "{col}" FROM "{table}" WHERE rowid = ?', (rowid,)
                     ).fetchone()
@@ -253,9 +265,9 @@ def start_server(host: str = "0.0.0.0", port: int = 8080) -> ThreadingHTTPServer
 
 
 def _annotate_frame(
-        frame: np.ndarray,
-        detections: list[PlateDetection],
-        registry: PlateRegistry,
+    frame: np.ndarray,
+    detections: list[PlateDetection],
+    registry: PlateRegistry,
 ) -> np.ndarray:
     annotated = frame.copy()
 
@@ -288,10 +300,10 @@ def _annotate_frame(
 
 
 def push_debug_frame(
-        frame: np.ndarray,
-        detections: list[PlateDetection],
-        registry: PlateRegistry,
-        jpeg_quality: int = 75,
+    frame: np.ndarray,
+    detections: list[PlateDetection],
+    registry: PlateRegistry,
+    jpeg_quality: int = 75,
 ) -> None:
     global _latest_jpeg
 
