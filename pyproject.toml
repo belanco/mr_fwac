@@ -1,4 +1,26 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "mrfwac"
-version = "0.1"
-dependencies = ["opencv-python"]
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "ultralytics",
+    "opencv-python",
+    "numpy",
+]
+
+[project.optional-dependencies]
+pi = [
+    "picamera2; sys_platform == 'linux'",
+    "smbus",
+]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
