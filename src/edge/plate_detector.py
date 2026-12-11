@@ -44,7 +44,7 @@ def detect_plates(
         verbose=verbose,
     )
 
-    return _parse_results(results[0], require_id=False)
+    return _parse_results(results[0])
 
 
 # Functions beginning with an underscore are internal. Should not be called outside of plate_detector.py
